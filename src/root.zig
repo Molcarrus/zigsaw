@@ -4,8 +4,10 @@ const Io = std.Io;
 
 pub const value = @import("model/value.zig");
 pub const kinds = @import("model/kinds.zig");
+pub const block = @import("model/block.zig");
 const Shape = kinds.Shape;
 const BlockKind = kinds.BlockKind;
+const Block = block.Block;
 
 /// This is a documentation comment to explain the `printAnotherMessage` function below.
 ///
@@ -28,4 +30,11 @@ test {
 
 test "metadata table builds" {
     try std.testing.expectEqual(Shape.c_block, BlockKind.repeat.info().shape);
+}
+
+test "init fills slot defaults" {
+    var b = Block.init(.move, .{});
+    try std.testing.expectEqual(@as(usize, 1), b.usedInputs().len);
+    try std.testing.expectEqual(@as(f64, 10), b.inputs[0].literal.number);
+    try std.testing.expectEqual(@as(usize, 0), b.usedBodies().len);
 }
