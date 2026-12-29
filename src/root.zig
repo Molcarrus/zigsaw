@@ -5,6 +5,8 @@ const Io = std.Io;
 pub const value = @import("model/value.zig");
 pub const kinds = @import("model/kinds.zig");
 pub const block = @import("model/block.zig");
+pub const workspace = @import("model/workspace.zig");
+pub const validate = @import("model/validate.zig");
 const Shape = kinds.Shape;
 const BlockKind = kinds.BlockKind;
 const Block = block.Block;
@@ -37,4 +39,8 @@ test "init fills slot defaults" {
     try std.testing.expectEqual(@as(usize, 1), b.usedInputs().len);
     try std.testing.expectEqual(@as(f64, 10), b.inputs[0].literal.number);
     try std.testing.expectEqual(@as(usize, 0), b.usedBodies().len);
+}
+
+test {
+    _ = @import("model/tests.zig");
 }

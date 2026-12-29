@@ -55,7 +55,7 @@ pub const Block = struct {
         return b.inputs[0..b.kind.info().inputs.len];
     }
 
-    pub fn usedBodies(b: *Block) []Slot {
+    pub fn usedBodies(b: *Block) []BlockId {
         return b.bodies[0..b.kind.info().bodies];
     }
 };
