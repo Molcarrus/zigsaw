@@ -19,6 +19,11 @@ pub const Rect = struct {
     }
 };
 
+pub const Size = struct {
+    w: f32,
+    h: f32,
+};
+
 pub const Measure = struct {
     ctx: ?*anyopaque = null,
     widthFn: *const fn (ctx: ?*anyopaque, text: []const u8) f32,
@@ -85,29 +90,34 @@ const Pass = struct {
         var y = y0;
         var cur = first;
         while (cur != .none) : (cur = p.ws.getConst(cur).next) {
-            y += p.blockRect(cur, x, y);
+            y += p.layoutBlock(cur, x, y).h;
         }
         return y - y0;
     }
 
-    fn blockRect(p: Pass, id: BlockId, x: f32, y: f32) f32 {
+    fn layoutBlock(p: Pass, id: BlockId, x: f32, y: f32) Size {
         const b = p.ws.getConst(id);
         const info = b.kind.info();
-        const h = p.m.min_height;
         var out: BlockLayout = .{ .valid = true };
 
         var cursor = x + p.m.pad_x;
+        var tallest: f32 = 0;
         var slot_i: u8 = 0;
         var it = std.mem.splitSequence(u8, info.label, "{}");
         var first = true;
         while (it.next()) |raw| {
             if (!first) {
-                const w = p.slotWidth(&b.inputs[slot_i].literal);
+                const slot = &b.inputs[slot_i];
+                const size: Size = if (slot.block != .none) p.layoutBlock(slot.block, cursor, y) else .{ .w = p.literalWidth(&slot.literal), .h = p.m.slot_h };
+
                 out.addPiece(.{ .slot = .{
                     .index = slot_i,
-                    .rect = .{ .x = cursor, .y = y + (h - p.m.slot_h) / 2, .w = w, .h = p.m.slot_h },
+                    .rect = .{ .x = cursor, .y = y, .w = size.w, .h = size.h },
                 } });
-                cursor += w + p.m.gap;
+
+                tallest = @max(tallest, size.h);
+
+                cursor += size.w + p.m.gap;
                 slot_i += 1;
             }
             first = false;
@@ -116,17 +126,45 @@ const Pass = struct {
             if (text.len > 0) {
                 out.addPiece(.{ .text = .{ .str = text, .x = cursor } });
                 cursor += p.measure.width(text) + p.m.gap;
-            } 
+            }
         }
         cursor += p.m.pad_x - p.m.gap;
+
+        const min_h = if (info.shape == .reporter) p.m.reporter_min_h else p.m.min_height;
+        const h = @max(min_h, tallest + 2 * p.m.pad_y);
+
+        for (out.pieces[0..out.piece_count]) |*piece| switch (piece.*) {
+            .slot => |*s| {
+                const dy = (h - s.rect.h) / 2;
+                s.rect.y += dy;
+                const child = b.inputs[s.index].block;
+                if (child != .none) p.shift(child, dy);
+            },
+            .text => {},
+        };
 
         out.rect = .{ .x = x, .y = y, .w = cursor - x, .h = h };
 
         p.lay.items.items[id.index()] = out;
-        return h;
+        return .{ .w = out.rect.w, .h = h };
     }
 
-    fn slotWidth(p: Pass, lit: *const Literal) f32 {
+    fn shift(p: Pass, id: BlockId, dy: f32) void {
+        const bl = &p.lay.items.items[id.index()];
+        bl.rect.y += dy;
+        for (bl.pieces[0..bl.piece_count]) |*piece| switch (piece.*) {
+            .slot => |*s| s.rect.y += dy,
+            .text => {},
+        };
+        const b = p.ws.getConst(id);
+
+        std.debug.assert(b.kind.info().shape == .reporter);
+        for (b.inputs[0..b.kind.info().inputs.len]) |slot| {
+            if (slot.block != .none) p.shift(slot.block, dy);
+        }
+    }
+
+    fn literalWidth(p: Pass, lit: *const Literal) f32 {
         var buf: [64]u8 = undefined;
         const text = literalText(lit, &buf);
         return @max(p.m.slot_min_w, p.measure.width(text) + 2 * p.m.slot_pad_x);

@@ -15,7 +15,23 @@ fn buildDemo(ws: *Workspace) !void {
     ws.attach(b, .{ .parent = a, .link = .next });
     ws.attach(c, .{ .parent = b, .link = .next });
 
-    _ = try ws.create(.repeat, .{ .x = 450, .y = 100 }); 
+    // add plugged into the second move
+    const sum = try ws.create(.add, .{});
+    ws.attach(sum, .{ .parent = b, .link = .{ .input = 0 } }); // b = the turn block
+
+    // nested: move (1 + (2 + 3)) as a separate script
+    const mv2 = try ws.create(.move, .{ .x = 100, .y = 400 });
+    const outer = try ws.create(.add, .{});
+    const inner = try ws.create(.add, .{});
+    ws.attach(outer, .{ .parent = mv2, .link = .{ .input = 0 } });
+    ws.attach(inner, .{ .parent = outer, .link = .{ .input = 1 } });
+
+    // boolean: if (0 > 0) then — header only, bodies come in step 4
+    const cond = try ws.create(.if_then, .{ .x = 450, .y = 400 });
+    const gt = try ws.create(.greater_than, .{});
+    ws.attach(gt, .{ .parent = cond, .link = .{ .input = 0 } });
+
+    _ = try ws.create(.repeat, .{ .x = 450, .y = 100 });
     _ = try ws.create(.add, .{ .x = 450, .y = 250 });
 
     try zigsaw.validate.validate(ws);
@@ -24,7 +40,7 @@ fn buildDemo(ws: *Workspace) !void {
 pub fn main() !void {
     var gpa_state: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa_state.deinit();
-    
+
     const gpa = gpa_state.allocator();
 
     var ws = Workspace.init(gpa);

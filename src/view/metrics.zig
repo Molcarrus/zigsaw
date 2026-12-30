@@ -7,4 +7,6 @@ pub const Metrics = struct {
     slot_h: f32 = 24,
     slot_pad_x: f32 = 6,
     slot_min_w: f32 = 32,
+    pad_y: f32 = 4,
+    reporter_min_h: f32 = 32,
 };

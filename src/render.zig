@@ -36,17 +36,29 @@ pub const Renderer = struct {
         const bl = lay.get(id);
         if (!bl.valid) return;
         const b = ws.getConst(id);
-        const fill = categoryColor(b.kind.info().category);
+        const info = b.kind.info();
+        const fill = categoryColor(info.category);
         const rect = toRl(bl.rect);
 
-        rl.drawRectangleRec(rect, fill);
+        if (info.shape == .reporter) {
+            rl.drawRectangleRounded(rect, 0.5, 8, fill);
+        } else {
+            rl.drawRectangleRec(rect, fill);
+        }
 
         rl.drawRectangleLinesEx(rect, 1, darker(fill));
 
         const centre_y = bl.rect.y + bl.rect.h / 2;
         for (bl.usedPieces()) |piece| switch (piece) {
             .text => |t| r.drawText(t.str, t.x, centre_y, .white),
-            .slot => |s| r.drawSlot(&b.inputs[s.index].literal, s.rect, fill),
+            .slot => |s| {
+                const slot = &b.inputs[s.index];
+                if (slot.block != .none) {
+                    r.drawBlock(ws, lay, slot.block);
+                } else {
+                    r.drawSlot(&slot.literal, s.rect, fill);
+                }
+            },
         };
     }
 
@@ -75,7 +87,7 @@ pub const Renderer = struct {
                 .slot => |s| rl.drawRectangleLinesEx(toRl(s.rect), 1, .blue),
                 .text => {},
             };
-            
+
             var buf: [16]u8 = undefined;
 
             const s = std.mem.printSentinel(&buf, "#{d}", .{i}, 0) catch continue;
