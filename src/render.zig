@@ -1,0 +1,89 @@
+const std = @import("std");
+const rl = @import("raylib");
+
+const zigsaw = @import("zigsaw");
+const Workspace = zigsaw.workspace.Workspace;
+const layout = zigsaw.layout;
+const Metrics = zigsaw.metrics.Metrics;
+const BlockId = zigsaw.block.BlockId;
+const Category = zigsaw.kinds.Category;
+
+pub const Renderer = struct {
+    font: rl.Font,
+    m: Metrics,
+
+    pub fn measure(r: *Renderer) layout.Measure {
+        return .{ .ctx = r, .widthFn = measureFn };
+    }
+
+    fn measureFn(ctx: ?*anyopaque, text: []const u8) f32 {
+        const r: *Renderer = @ptrCast(@alignCast(ctx.?));
+        var buf: [256]u8 = undefined;
+
+        return rl.measureTextEx(r.font, toZ(&buf, text), r.m.font_size, r.m.text_spacing).x;
+    }
+
+    pub fn drawWorkspace(r: *Renderer, ws: *const Workspace, lay: *const layout.Layout) void {
+        for (ws.roots.items) |root| {
+            var cur = root;
+            while (cur != .none) : (cur = ws.getConst(cur).next) {
+                r.drawBlock(ws, lay, cur);
+            }
+        }
+    }
+
+    fn drawBlock(r: *Renderer, ws: *const Workspace, lay: *const layout.Layout, id: BlockId) void {
+        const bl = lay.get(id);
+        if (!bl.valid) return;
+        const info = ws.getConst(id).kind.info();
+        const rect = toRl(bl.rect);
+        const fill = categoryColor(info.category);
+
+        rl.drawRectangleRec(rect, fill);
+
+        rl.drawRectangleLinesEx(rect, 1, darker(fill));
+
+        var buf: [256]u8 = undefined;
+        const text_y = bl.rect.y + (bl.rect.h - r.m.font_size) / 2;
+
+        rl.drawTextEx(r.font, toZ(&buf, info.label), .{ .x = bl.rect.x + r.m.pad_x, .y = text_y }, r.m.font_size, r.m.text_spacing, .white);
+    }
+
+    pub fn drawDebug(r: *Renderer, lay: *const layout.Layout) void {
+        _ = r;
+        for (lay.items.items, 0..) |bl, i| {
+            if (!bl.valid) continue;
+
+            rl.drawRectangleLinesEx(toRl(bl.rect), 1, .red);
+            var buf: [16]u8 = undefined;
+
+            const s = std.mem.printSentinel(&buf, "#{d}", .{i}, 0) catch continue;
+
+            rl.drawText(s, @intFromFloat(bl.rect.x + bl.rect.w + 4), @intFromFloat(bl.rect.y), 10, .red);
+        }
+    }
+};
+
+fn toZ(buf: []u8, s: []const u8) [:0]const u8 {
+    const n = @min(s.len, buf.len - 1);
+    @memcpy(buf[0..n], s[0..n]);
+    buf[n] = 0;
+    return buf[0..n :0];
+}
+
+fn toRl(r: layout.Rect) rl.Rectangle {
+    return .{ .x = r.x, .y = r.y, .width = r.w, .height = r.h };
+}
+
+fn categoryColor(c: Category) rl.Color {
+    return switch (c) {
+        .events => .{ .r = 255, .g = 191, .b = 0, .a = 255 },
+        .motion => .{ .r = 76, .g = 151, .b = 255, .a = 255 },
+        .control => .{ .r = 255, .g = 171, .b = 25, .a = 255 },
+        .operators => .{ .r = 89, .g = 192, .b = 89, .a = 255 },
+    };
+}
+
+fn darker(c: rl.Color) rl.Color {
+    return .{ .r = c.r / 4 * 3, .g = c.g / 4 * 3, .b = c.b / 4 * 3, .a = c.a };
+}
