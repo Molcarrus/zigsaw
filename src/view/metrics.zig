@@ -9,4 +9,9 @@ pub const Metrics = struct {
     slot_min_w: f32 = 32,
     pad_y: f32 = 4,
     reporter_min_h: f32 = 32,
+    arm_w: f32 = 16,
+    empty_body_h: f32 = 24,
+    empty_body_w: f32 = 40,
+    else_h: f32 = 28,
+    bottom_arm_h: f32 = 20,
 };

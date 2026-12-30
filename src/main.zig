@@ -31,7 +31,26 @@ fn buildDemo(ws: *Workspace) !void {
     const gt = try ws.create(.greater_than, .{});
     ws.attach(gt, .{ .parent = cond, .link = .{ .input = 0 } });
 
-    _ = try ws.create(.repeat, .{ .x = 450, .y = 100 });
+    // repeat 10 { move; repeat 10 { turn } }
+    const rep = try ws.create(.repeat, .{ .x = 450, .y = 100 });
+    const rm = try ws.create(.move, .{});
+    const inner_rep = try ws.create(.repeat, .{});
+    const rt = try ws.create(.turn, .{});
+    ws.attach(rm, .{ .parent = rep, .link = .{ .body = 0 } });
+    ws.attach(inner_rep, .{ .parent = rm, .link = .next });
+    ws.attach(rt, .{ .parent = inner_rep, .link = .{ .body = 0 } });
+    const after = try ws.create(.move, .{});
+    ws.attach(after, .{ .parent = rep, .link = .next }); // below the whole repeat
+
+    // if (0 > 0) then { move } else { turn }
+    const ie = try ws.create(.if_else, .{ .x = 800, .y = 100 });
+    const gt2 = try ws.create(.greater_than, .{});
+    ws.attach(gt2, .{ .parent = ie, .link = .{ .input = 0 } });
+    const im = try ws.create(.move, .{});
+    const it = try ws.create(.turn, .{});
+    ws.attach(im, .{ .parent = ie, .link = .{ .body = 0 } });
+    ws.attach(it, .{ .parent = ie, .link = .{ .body = 1 } });
+
     _ = try ws.create(.add, .{ .x = 450, .y = 250 });
 
     try zigsaw.validate.validate(ws);

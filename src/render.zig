@@ -23,12 +23,16 @@ pub const Renderer = struct {
         return rl.measureTextEx(r.font, toZ(&buf, text), r.m.font_size, r.m.text_spacing).x;
     }
 
+    pub fn drawStack(r: *Renderer, ws: *const Workspace, lay: *const layout.Layout, first: BlockId) void {
+        var cur = first;
+        while (cur != .none) : (cur = ws.getConst(cur).next) {
+            r.drawBlock(ws, lay, cur);
+        }
+    }
+
     pub fn drawWorkspace(r: *Renderer, ws: *const Workspace, lay: *const layout.Layout) void {
         for (ws.roots.items) |root| {
-            var cur = root;
-            while (cur != .none) : (cur = ws.getConst(cur).next) {
-                r.drawBlock(ws, lay, cur);
-            }
+            r.drawStack(ws, lay, root);
         }
     }
 
@@ -38,17 +42,17 @@ pub const Renderer = struct {
         const b = ws.getConst(id);
         const info = b.kind.info();
         const fill = categoryColor(info.category);
-        const rect = toRl(bl.rect);
 
-        if (info.shape == .reporter) {
-            rl.drawRectangleRounded(rect, 0.5, 8, fill);
-        } else {
-            rl.drawRectangleRec(rect, fill);
+        switch (info.shape) {
+            .reporter => rl.drawRectangleRounded(toRl(bl.rect), 0.5, 8, fill),
+            .c_block => r.drawCShape(bl, info.bodies, fill),
+            else => {
+                rl.drawRectangleRec(toRl(bl.rect), fill);
+                rl.drawRectangleLinesEx(toRl(bl.rect), 1, darker(fill));
+            },
         }
 
-        rl.drawRectangleLinesEx(rect, 1, darker(fill));
-
-        const centre_y = bl.rect.y + bl.rect.h / 2;
+        const centre_y = bl.rect.y + bl.header_h / 2;
         for (bl.usedPieces()) |piece| switch (piece) {
             .text => |t| r.drawText(t.str, t.x, centre_y, .white),
             .slot => |s| {
@@ -60,6 +64,27 @@ pub const Renderer = struct {
                 }
             },
         };
+
+        for (b.bodies[0..info.bodies]) |head| {
+            if (head != .none) r.drawStack(ws, lay, head);
+        }
+    }
+
+    fn drawCShape(r: *Renderer, bl: layout.BlockLayout, body_count: u8, fill: rl.Color) void {
+        const x = bl.rect.x;
+        const y = bl.rect.y;
+        const w = bl.rect.w;
+        const arm = r.m.arm_w;
+
+        rl.drawRectangleRec(.{ .x = x, .y = y, .width = w, .height = bl.header_h }, fill);
+        rl.drawRectangleRec(.{ .x = x, .y = y, .width = arm, .height = bl.rect.h }, fill);
+        rl.drawRectangleRec(.{ .x = x, .y = y + bl.rect.h - r.m.bottom_arm_h, .width = w, .height = r.m.bottom_arm_h }, fill);
+
+        for (1..body_count) |n| {
+            const ey = bl.bodies[n].y - r.m.else_h;
+            rl.drawRectangleRec(.{ .x = x, .y = ey, .width = w, .height = r.m.else_h }, fill);
+            r.drawText("else", x + r.m.pad_x, ey + r.m.else_h / 2, .white);
+        }
     }
 
     fn drawSlot(r: *Renderer, lit: *const zigsaw.value.Literal, rect: layout.Rect, fill: rl.Color) void {
@@ -87,6 +112,10 @@ pub const Renderer = struct {
                 .slot => |s| rl.drawRectangleLinesEx(toRl(s.rect), 1, .blue),
                 .text => {},
             };
+
+            for (bl.bodies) |body| {
+                if (body.h > 0) rl.drawRectangleLinesEx(toRl(body), 1, .green);
+            }
 
             var buf: [16]u8 = undefined;
 

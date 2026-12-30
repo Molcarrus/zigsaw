@@ -45,6 +45,8 @@ pub const BlockLayout = struct {
     valid: bool = false,
     pieces: [max_pieces]Piece = undefined,
     piece_count: u8 = 0,
+    header_h: f32 = 0,
+    bodies: [kinds.max_bodies]Rect = @splat(.{}),
 
     fn addPiece(bl: *BlockLayout, piece: Piece) void {
         bl.pieces[bl.piece_count] = piece;
@@ -86,13 +88,16 @@ const Pass = struct {
     m: Metrics,
     measure: Measure,
 
-    fn stack(p: Pass, first: BlockId, x: f32, y0: f32) f32 {
+    fn stack(p: Pass, first: BlockId, x: f32, y0: f32) Size {
         var y = y0;
+        var w: f32 = 0;
         var cur = first;
         while (cur != .none) : (cur = p.ws.getConst(cur).next) {
-            y += p.layoutBlock(cur, x, y).h;
+            const s = p.layoutBlock(cur, x, y);
+            y += s.h;
+            w = @max(w, s.w);
         }
-        return y - y0;
+        return .{ .w = w, .h = y - y0 };
     }
 
     fn layoutBlock(p: Pass, id: BlockId, x: f32, y: f32) Size {
@@ -143,10 +148,28 @@ const Pass = struct {
             .text => {},
         };
 
-        out.rect = .{ .x = x, .y = y, .w = cursor - x, .h = h };
+        var total_h = h;
+        var width = cursor - x;
+        if (info.bodies > 0) {
+            var cy = y + h;
+            for (0..info.bodies) |n| {
+                if (n > 0) cy += p.m.else_h;
+                const bx = x + p.m.arm_w;
+                const head = b.bodies[n];
+                const body: Size = if (head != .none) p.stack(head, bx, cy) else .{ .w = p.m.empty_body_w, .h = p.m.empty_body_h };
+                out.bodies[n] = .{ .x = bx, .y = cy, .w = body.w, .h = body.h };
+                width = @max(width, p.m.arm_w + body.w);
+                cy += body.h;
+            }
+            cy += p.m.bottom_arm_h;
+            total_h = cy - y;
+        }
+
+        out.header_h = h;
+        out.rect = .{ .x = x, .y = y, .w = width, .h = total_h };
 
         p.lay.items.items[id.index()] = out;
-        return .{ .w = out.rect.w, .h = h };
+        return .{ .w = width, .h = total_h };
     }
 
     fn shift(p: Pass, id: BlockId, dy: f32) void {
