@@ -35,18 +35,34 @@ pub const Renderer = struct {
     fn drawBlock(r: *Renderer, ws: *const Workspace, lay: *const layout.Layout, id: BlockId) void {
         const bl = lay.get(id);
         if (!bl.valid) return;
-        const info = ws.getConst(id).kind.info();
+        const b = ws.getConst(id);
+        const fill = categoryColor(b.kind.info().category);
         const rect = toRl(bl.rect);
-        const fill = categoryColor(info.category);
 
         rl.drawRectangleRec(rect, fill);
 
         rl.drawRectangleLinesEx(rect, 1, darker(fill));
 
-        var buf: [256]u8 = undefined;
-        const text_y = bl.rect.y + (bl.rect.h - r.m.font_size) / 2;
+        const centre_y = bl.rect.y + bl.rect.h / 2;
+        for (bl.usedPieces()) |piece| switch (piece) {
+            .text => |t| r.drawText(t.str, t.x, centre_y, .white),
+            .slot => |s| r.drawSlot(&b.inputs[s.index].literal, s.rect, fill),
+        };
+    }
 
-        rl.drawTextEx(r.font, toZ(&buf, info.label), .{ .x = bl.rect.x + r.m.pad_x, .y = text_y }, r.m.font_size, r.m.text_spacing, .white);
+    fn drawSlot(r: *Renderer, lit: *const zigsaw.value.Literal, rect: layout.Rect, fill: rl.Color) void {
+        const rr = toRl(rect);
+        switch (lit.*) {
+            .boolean => rl.drawRectangleRounded(rr, 1.0, 8, darker(fill)),
+            else => {
+                rl.drawRectangleRounded(rr, 1.0, 8.0, .white);
+                var buf: [64]u8 = undefined;
+                const text = layout.literalText(lit, &buf);
+                const tx = rect.x + (rect.w - r.textWidth(text)) / 2;
+
+                r.drawText(text, tx, rect.y + rect.h / 2, .{ .r = 60, .g = 60, .b = 60, .a = 255 });
+            },
+        }
     }
 
     pub fn drawDebug(r: *Renderer, lay: *const layout.Layout) void {
@@ -55,12 +71,29 @@ pub const Renderer = struct {
             if (!bl.valid) continue;
 
             rl.drawRectangleLinesEx(toRl(bl.rect), 1, .red);
+            for (bl.usedPieces()) |piece| switch (piece) {
+                .slot => |s| rl.drawRectangleLinesEx(toRl(s.rect), 1, .blue),
+                .text => {},
+            };
+            
             var buf: [16]u8 = undefined;
 
             const s = std.mem.printSentinel(&buf, "#{d}", .{i}, 0) catch continue;
 
             rl.drawText(s, @intFromFloat(bl.rect.x + bl.rect.w + 4), @intFromFloat(bl.rect.y), 10, .red);
         }
+    }
+
+    fn textWidth(r: *Renderer, s: []const u8) f32 {
+        var buf: [256]u8 = undefined;
+
+        return rl.measureTextEx(r.font, toZ(&buf, s), r.m.font_size, r.m.text_spacing).x;
+    }
+
+    fn drawText(r: *Renderer, s: []const u8, x: f32, centre_y: f32, color: rl.Color) void {
+        var buf: [256]u8 = undefined;
+        const pos: rl.Vector2 = .{ .x = x, .y = centre_y - r.m.font_size / 2 };
+        rl.drawTextEx(r.font, toZ(&buf, s), pos, r.m.font_size, r.m.text_spacing, color);
     }
 };
 
