@@ -8,6 +8,8 @@ const Metrics = zigsaw.metrics.Metrics;
 const BlockId = zigsaw.block.BlockId;
 const Category = zigsaw.kinds.Category;
 
+const shapes = @import("shapes.zig");
+
 pub const Renderer = struct {
     font: rl.Font,
     m: Metrics,
@@ -43,12 +45,20 @@ pub const Renderer = struct {
         const info = b.kind.info();
         const fill = categoryColor(info.category);
 
+        const line = darker(fill);
         switch (info.shape) {
-            .reporter => rl.drawRectangleRounded(toRl(bl.rect), 0.5, 8, fill),
-            .c_block => r.drawCShape(bl, info.bodies, fill),
-            else => {
-                rl.drawRectangleRec(toRl(bl.rect), fill);
-                rl.drawRectangleLinesEx(toRl(bl.rect), 1, darker(fill));
+            .hat => shapes.hat(r.m, bl.rect, fill, line),
+            .statement => shapes.statement(r.m, bl.rect, fill, line),
+            .c_block => {
+                shapes.cBlock(r.m, bl, info.bodies, fill, line);
+                for (1..info.bodies) |n| {
+                    const ey = bl.bodies[n].y - r.m.else_h;
+                    r.drawText("else", bl.rect.x + r.m.pad_x, ey + r.m.else_h / 2, .white);
+                }
+            },
+            .reporter => {
+                const is_bool = if (info.output) |o| o == .boolean else false;
+                if (is_bool) shapes.hexagon(r.m, bl.rect, fill, line) else shapes.pill(r.m, bl.rect, fill, line);
             },
         }
 
@@ -70,27 +80,10 @@ pub const Renderer = struct {
         }
     }
 
-    fn drawCShape(r: *Renderer, bl: layout.BlockLayout, body_count: u8, fill: rl.Color) void {
-        const x = bl.rect.x;
-        const y = bl.rect.y;
-        const w = bl.rect.w;
-        const arm = r.m.arm_w;
-
-        rl.drawRectangleRec(.{ .x = x, .y = y, .width = w, .height = bl.header_h }, fill);
-        rl.drawRectangleRec(.{ .x = x, .y = y, .width = arm, .height = bl.rect.h }, fill);
-        rl.drawRectangleRec(.{ .x = x, .y = y + bl.rect.h - r.m.bottom_arm_h, .width = w, .height = r.m.bottom_arm_h }, fill);
-
-        for (1..body_count) |n| {
-            const ey = bl.bodies[n].y - r.m.else_h;
-            rl.drawRectangleRec(.{ .x = x, .y = ey, .width = w, .height = r.m.else_h }, fill);
-            r.drawText("else", x + r.m.pad_x, ey + r.m.else_h / 2, .white);
-        }
-    }
-
     fn drawSlot(r: *Renderer, lit: *const zigsaw.value.Literal, rect: layout.Rect, fill: rl.Color) void {
         const rr = toRl(rect);
         switch (lit.*) {
-            .boolean => rl.drawRectangleRounded(rr, 1.0, 8, darker(fill)),
+            .boolean => shapes.hexagon(r.m, rect, darker(fill), darker(fill)),
             else => {
                 rl.drawRectangleRounded(rr, 1.0, 8.0, .white);
                 var buf: [64]u8 = undefined;

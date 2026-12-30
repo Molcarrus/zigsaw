@@ -14,4 +14,12 @@ pub const Metrics = struct {
     empty_body_w: f32 = 40,
     else_h: f32 = 28,
     bottom_arm_h: f32 = 20,
+    notch_x: f32 = 16,
+    notch_w: f32 = 28,
+    notch_h: f32 = 6,
+    notch_slope: f32 = 6,
+    outline_w: f32 = 1.5,
+    hat_cap_w: f32 = 80,
+    hat_cap_h: f32 = 14,
+    hex_pad: f32 = 16,
 };

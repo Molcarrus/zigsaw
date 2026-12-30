@@ -105,7 +105,10 @@ const Pass = struct {
         const info = b.kind.info();
         var out: BlockLayout = .{ .valid = true };
 
-        var cursor = x + p.m.pad_x;
+        const is_bool = if (info.output) |o| o == .boolean else false;
+        const pad = if (is_bool) p.m.hex_pad else p.m.pad_x;
+
+        var cursor = x + pad;
         var tallest: f32 = 0;
         var slot_i: u8 = 0;
         var it = std.mem.splitSequence(u8, info.label, "{}");
@@ -133,7 +136,7 @@ const Pass = struct {
                 cursor += p.measure.width(text) + p.m.gap;
             }
         }
-        cursor += p.m.pad_x - p.m.gap;
+        cursor += pad - p.m.gap;
 
         const min_h = if (info.shape == .reporter) p.m.reporter_min_h else p.m.min_height;
         const h = @max(min_h, tallest + 2 * p.m.pad_y);
