@@ -70,6 +70,7 @@ pub fn main() !void {
 
     rl.setConfigFlags(.{ .window_highdpi = true, .window_resizable = true });
     rl.initWindow(1280, 720, "Zigsaw");
+    rl.setExitKey(.null);
     defer rl.closeWindow();
     rl.setTargetFPS(60);
 
