@@ -104,7 +104,7 @@ pub const Renderer = struct {
         rl.drawRectangleLinesEx(toRl(bl.rect), 2 / zoom, .{ .r = 255, .g = 230, .b = 0, .a = 255 });
     }
 
-    pub fn drawDebug(r: *Renderer, lay: *const layout.Layout) void {
+    pub fn drawDebug(r: *Renderer, ws: *const Workspace, lay: *const layout.Layout, zoom: f32) void {
         _ = r;
         for (lay.items.items, 0..) |bl, i| {
             if (!bl.valid) continue;
@@ -124,6 +124,34 @@ pub const Renderer = struct {
             const s = std.mem.printSentinel(&buf, "#{d}", .{i}, 0) catch continue;
 
             rl.drawText(s, @intFromFloat(bl.rect.x + bl.rect.w + 4), @intFromFloat(bl.rect.y), 10, .red);
+        }
+
+        const radius = 4 / zoom;
+        for (lay.items.items, 0..) |bl, i| {
+            if (!bl.valid or !ws.blocks.items[i].alive) continue;
+            var buf: [zigsaw.hit.max_connections]zigsaw.hit.Connection = undefined;
+            for (zigsaw.hit.connectionsOf(ws, lay, .fromIndex(@intCast(i)), &buf)) |c| {
+                const color: rl.Color = switch (c.target.link) {
+                    .next => .blue,
+                    .body => .purple,
+                    else => continue,
+                };
+                rl.drawCircleV(.{ .x = c.area.x, .y = c.area.y }, radius, color);
+            }
+        }
+    }
+
+    pub fn drawSnap(r: *Renderer, lay: *const layout.Layout, target: zigsaw.workspace.Target, zoom: f32) void {
+        const a = zigsaw.hit.coonectionArea(lay, target);
+        const yellow: rl.Color = .{ .r = 255, .g = 220, .b = 0, .a = 255 };
+
+        switch (target.link) {
+            .input => rl.drawRectangleLinesEx(toRl(a), 3 / zoom, yellow),
+            else => {
+                const len = r.m.notch_x + r.m.notch_w + 40;
+                rl.drawLineEx(.{ .x = a.x, .y = a.y }, .{ .x = a.x + len, .y = a.y }, 4 / zoom, yellow);
+                rl.drawCircleV(.{ .x = a.x, .y = a.y }, 5 / zoom, yellow);
+            },
         }
     }
 

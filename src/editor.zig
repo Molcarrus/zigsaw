@@ -12,6 +12,7 @@ const Vec2 = zigsaw.block.Vec2;
 pub const min_zoom: f32 = 0.3;
 pub const max_zoom: f32 = 3.0;
 const drag_threshold: f32 = 4;
+const snap_radius: f32 = 25;
 
 const Origin = union(enum) {
     root: Vec2,
@@ -35,6 +36,7 @@ pub const Editor = struct {
     panning: bool = false,
     hovered: ?BlockId = null,
     drag: Drag = .idle,
+    snap: ?Target = null,
 
     pub fn update(e: *Editor, ws: *Workspace, lay: *const Layout, m: Metrics) void {
         const mouse = rl.getMousePosition();
@@ -121,9 +123,15 @@ pub const Editor = struct {
             .dragging => |d| {
                 e.hovered = null;
                 ws.get(d.id).pos = .{ .x = mw.x - d.grab.x, .y = mw.y - d.grab.y };
+
+                e.snap = zigsaw.hit.findSnap(ws, lay, d.id, snap_radius / e.camera.zoom);
+
                 if (rl.isKeyPressed(.escape)) {
+                    e.snap = null;
                     e.cancelDrag(ws, d.id, d.origin);
                 } else if (!rl.isMouseButtonDown(.left)) {
+                    if (e.snap) |target| ws.attach(d.id, target);
+                    e.snap = null;
                     e.drag = .idle;
                     checkModel(ws);
                 }

@@ -98,8 +98,9 @@ pub fn main() !void {
             render.drawGrid(editor.camera);
             renderer.drawWorkspace(&ws, &lay);
             if (editor.hovered) |id| renderer.drawHover(&lay, id, editor.camera.zoom);
+            if (editor.snap) |t| renderer.drawSnap(&lay, t, editor.camera.zoom);
             if (debug) {
-                renderer.drawDebug(&lay);
+                renderer.drawDebug(&ws, &lay, editor.camera.zoom);
                 rl.drawCircleV(editor.mouse_world, 4 / editor.camera.zoom, .red);
             }
         }
