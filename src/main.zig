@@ -4,7 +4,9 @@ const rl = @import("raylib");
 const zigsaw = @import("zigsaw");
 const Workspace = zigsaw.workspace.Workspace;
 const Layout = zigsaw.layout.Layout;
-const Renderer = @import("render.zig").Renderer;
+const Editor = @import("editor.zig").Editor;
+const render = @import("render.zig");
+const Renderer = render.Renderer;
 
 fn buildDemo(ws: *Workspace) !void {
     const hat = try ws.create(.when_run, .{ .x = 100, .y = 100 });
@@ -76,9 +78,11 @@ pub fn main() !void {
     var lay: Layout = .{};
     defer lay.deinit(gpa);
     var debug = false;
+    var editor: Editor = .{};
 
     while (!rl.windowShouldClose()) {
         if (rl.isKeyPressed(.f1)) debug = !debug;
+        editor.update();
 
         try lay.compute(gpa, &ws, renderer.m, renderer.measure());
 
@@ -86,10 +90,23 @@ pub fn main() !void {
         defer rl.endDrawing();
         rl.clearBackground(.{ .r = 245, .g = 245, .b = 245, .a = 255 });
 
-        renderer.drawWorkspace(&ws, &lay);
-        if (debug) renderer.drawDebug(&lay);
+        {
+            rl.beginMode2D(editor.renderCamera());
+            defer rl.endMode2D();
+
+            render.drawGrid(editor.camera);
+            renderer.drawWorkspace(&ws, &lay);
+            if (debug) {
+                renderer.drawDebug(&lay);
+                rl.drawCircleV(editor.mouse_world, 4 / editor.camera.zoom, .red);
+            }
+        }
 
         rl.drawFPS(10, 10);
         rl.drawText("F1: debug overlay", 10, 30, 10, .dark_gray);
+
+        var buf: [32]u8 = undefined;
+        const zoom_text = std.mem.printSentinel(&buf, "zoom {d}%", .{@round(editor.camera.zoom * 100)}, 0) catch "";
+        rl.drawText(zoom_text, 10, 44, 10, .dark_gray);
     }
 }

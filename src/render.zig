@@ -131,6 +131,24 @@ pub const Renderer = struct {
     }
 };
 
+pub fn drawGrid(camera: rl.Camera2D) void {
+    const step: f32 = 40;
+    const color: rl.Color = .{ .r = 228, .g = 228, .b = 228, .a = 255 };
+    const screen_w: f32 = @floatFromInt(rl.getScreenWidth());
+    const screen_h: f32 = @floatFromInt(rl.getScreenHeight());
+    const tl = rl.getScreenToWorld2D(.{ .x = 0, .y = 0 }, camera);
+    const br = rl.getScreenToWorld2D(.{ .x = screen_w, .y = screen_h }, camera);
+
+    var x = @floor(tl.x / step) * step;
+    while (x < br.x) : (x += step) {
+        rl.drawLineV(.{ .x = x, .y = tl.y }, .{ .x = x, .y = br.y }, color);
+    }
+    var y = @floor(tl.y / step) * step;
+    while (y < br.y) : (y += step) {
+        rl.drawLineV(.{ .x = tl.x, .y = y }, .{ .x = br.x, .y = y }, color);
+    }
+}
+
 fn toZ(buf: []u8, s: []const u8) [:0]const u8 {
     const n = @min(s.len, buf.len - 1);
     @memcpy(buf[0..n], s[0..n]);
