@@ -95,6 +95,15 @@ pub const Renderer = struct {
         }
     }
 
+    pub fn drawHover(r: *Renderer, lay: *const layout.Layout, id: BlockId, zoom: f32) void {
+        _ = r;
+        if (id.index() >= lay.items.items.len) return;
+        const bl = lay.get(id);
+        if (!bl.valid) return;
+
+        rl.drawRectangleLinesEx(toRl(bl.rect), 2 / zoom, .{ .r = 255, .g = 230, .b = 0, .a = 255 });
+    }
+
     pub fn drawDebug(r: *Renderer, lay: *const layout.Layout) void {
         _ = r;
         for (lay.items.items, 0..) |bl, i| {

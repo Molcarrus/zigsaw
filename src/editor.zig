@@ -1,6 +1,12 @@
 const std = @import("std");
 const rl = @import("raylib");
 
+const zigsaw = @import("zigsaw");
+const Workspace = zigsaw.workspace.Workspace;
+const Layout = zigsaw.layout.Layout;
+const Metrics = zigsaw.metrics.Metrics;
+const BlockId = zigsaw.block.BlockId;
+
 pub const min_zoom: f32 = 0.3;
 pub const max_zoom: f32 = 3.0;
 
@@ -13,8 +19,9 @@ pub const Editor = struct {
     },
     mouse_world: rl.Vector2 = .{ .x = 0, .y = 0 },
     panning: bool = false,
+    hovered: ?BlockId = null,
 
-    pub fn update(e: *Editor) void {
+    pub fn update(e: *Editor, ws: *const Workspace, lay: *const Layout, m: Metrics) void {
         const mouse = rl.getMousePosition();
 
         const space = rl.isKeyDown(.space);
@@ -38,6 +45,13 @@ pub const Editor = struct {
         if (rl.isKeyPressed(.home)) e.resetView();
 
         e.mouse_world = rl.getScreenToWorld2D(mouse, e.camera);
+
+        e.hovered = if (e.panning)
+            null
+        else
+            zigsaw.hit.hitTest(ws, lay, m, e.mouse_world.x, e.mouse_world.y);
+
+        rl.setMouseCursor(if (e.hovered != .none) .pointing_hand else .default);
     }
 
     pub fn renderCamera(e: *const Editor) rl.Camera2D {

@@ -9,6 +9,7 @@ pub const workspace = @import("model/workspace.zig");
 pub const validate = @import("model/validate.zig");
 pub const layout = @import("view/layout.zig");
 pub const metrics = @import("view/metrics.zig");
+pub const hit = @import("view/hit.zig");
 const Shape = kinds.Shape;
 const BlockKind = kinds.BlockKind;
 const Block = block.Block;

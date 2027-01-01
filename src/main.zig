@@ -82,7 +82,7 @@ pub fn main() !void {
 
     while (!rl.windowShouldClose()) {
         if (rl.isKeyPressed(.f1)) debug = !debug;
-        editor.update();
+        editor.update(&ws, &lay, renderer.m);
 
         try lay.compute(gpa, &ws, renderer.m, renderer.measure());
 
@@ -96,6 +96,7 @@ pub fn main() !void {
 
             render.drawGrid(editor.camera);
             renderer.drawWorkspace(&ws, &lay);
+            if (editor.hovered) |id| renderer.drawHover(&lay, id, editor.camera.zoom);
             if (debug) {
                 renderer.drawDebug(&lay);
                 rl.drawCircleV(editor.mouse_world, 4 / editor.camera.zoom, .red);
