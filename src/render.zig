@@ -186,6 +186,14 @@ pub fn drawGrid(camera: rl.Camera2D) void {
     }
 }
 
+pub fn drawTrash(width: f32, over: bool) void {
+    const h: f32 = @floatFromInt(rl.getScreenHeight());
+    const fill: rl.Color = if (over) .{ .r = 230, .g = 60, .b = 60, .a = 110 } else .{ .r = 120, .g = 120, .b = 120, .a = 45 };
+    rl.drawRectangleRec(.{ .x = 0, .y = 0, .width = width, .height = h }, fill);
+    rl.drawLineEx(.{ .x = width, .y = 0 }, .{ .x = width, .y = h }, 2, if (over) .red else .gray);
+    rl.drawText("delete", 12, @intFromFloat(h / 2), 14, if (over) .red else .dark_gray);
+}
+
 fn toZ(buf: []u8, s: []const u8) [:0]const u8 {
     const n = @min(s.len, buf.len - 1);
     @memcpy(buf[0..n], s[0..n]);

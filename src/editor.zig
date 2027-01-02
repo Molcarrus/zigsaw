@@ -13,6 +13,7 @@ pub const min_zoom: f32 = 0.3;
 pub const max_zoom: f32 = 3.0;
 const drag_threshold: f32 = 4;
 const snap_radius: f32 = 25;
+pub const trash_w: f32 = 80;
 
 const Origin = union(enum) {
     root: Vec2,
@@ -37,6 +38,7 @@ pub const Editor = struct {
     hovered: ?BlockId = null,
     drag: Drag = .idle,
     snap: ?Target = null,
+    over_trash: bool = false,
 
     pub fn update(e: *Editor, ws: *Workspace, lay: *const Layout, m: Metrics) void {
         const mouse = rl.getMousePosition();
@@ -45,7 +47,7 @@ pub const Editor = struct {
         e.updateDrag(ws, lay, m, mouse);
 
         rl.setMouseCursor(switch (e.drag) {
-            .dragging => .resize_all,
+            .dragging => if (e.over_trash) .not_allowed else .resize_all,
             else => if (e.hovered != null) .pointing_hand else .default,
         });
     }
@@ -99,6 +101,16 @@ pub const Editor = struct {
         switch (e.drag) {
             .idle => {
                 e.hovered = if (e.panning) null else zigsaw.hit.hitTest(ws, lay, m, mw.x, mw.y);
+
+                if (e.hovered) |id| {
+                    if (rl.isKeyPressed(.delete) or rl.isKeyPressed(.backspace)) {
+                        if (rl.isKeyDown(.left_shift)) ws.destroyStack(id) else ws.destroy(id);
+                        e.hovered = null;
+                        checkModel(ws);
+                        return;
+                    }
+                }
+
                 if (e.panning or rl.isKeyDown(.space)) return;
                 if (!rl.isMouseButtonPressed(.left)) return;
                 const id = e.hovered orelse return;
@@ -116,7 +128,7 @@ pub const Editor = struct {
                 }
                 const dx = mouse.x - p.start.x;
                 const dy = mouse.y - p.start.y;
-                if (dx * dx + dy * dy >= drag_threshold) {
+                if (dx * dx + dy * dy >= drag_threshold * drag_threshold) {
                     e.startDrag(ws, lay, p.id, p.grab);
                 }
             },
@@ -124,14 +136,21 @@ pub const Editor = struct {
                 e.hovered = null;
                 ws.get(d.id).pos = .{ .x = mw.x - d.grab.x, .y = mw.y - d.grab.y };
 
-                e.snap = zigsaw.hit.findSnap(ws, lay, d.id, snap_radius / e.camera.zoom);
+                e.over_trash = mouse.x < trash_w;
+                e.snap = if (e.over_trash) null else zigsaw.hit.findSnap(ws, lay, d.id, snap_radius / e.camera.zoom);
 
                 if (rl.isKeyPressed(.escape)) {
                     e.snap = null;
+                    e.over_trash = false;
                     e.cancelDrag(ws, d.id, d.origin);
                 } else if (!rl.isMouseButtonDown(.left)) {
-                    if (e.snap) |target| ws.attach(d.id, target);
+                    if (e.over_trash) {
+                        ws.destroyStack(d.id);
+                    } else if (e.snap) |target| {
+                        ws.attach(d.id, target);
+                    }
                     e.snap = null;
+                    e.over_trash = false;
                     e.drag = .idle;
                     checkModel(ws);
                 }

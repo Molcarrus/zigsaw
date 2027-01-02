@@ -4,7 +4,8 @@ const rl = @import("raylib");
 const zigsaw = @import("zigsaw");
 const Workspace = zigsaw.workspace.Workspace;
 const Layout = zigsaw.layout.Layout;
-const Editor = @import("editor.zig").Editor;
+const editor_mod = @import("editor.zig");
+const Editor = editor_mod.Editor;
 const render = @import("render.zig");
 const Renderer = render.Renderer;
 
@@ -104,6 +105,8 @@ pub fn main() !void {
                 rl.drawCircleV(editor.mouse_world, 4 / editor.camera.zoom, .red);
             }
         }
+
+        if (editor.dragged() != null) render.drawTrash(editor_mod.trash_w, editor.over_trash);
 
         rl.drawFPS(10, 10);
         rl.drawText("F1: debug overlay", 10, 30, 10, .dark_gray);
